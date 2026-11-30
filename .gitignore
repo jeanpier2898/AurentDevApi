@@ -9,6 +9,8 @@
 /.cursor/
 /.idea
 .idea/
+/.agents
+/.claude
 /.nova
 /.phpunit.cache
 /.vscode
