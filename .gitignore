@@ -8,6 +8,7 @@
 /.codex
 /.cursor/
 /.idea
+.idea/
 /.nova
 /.phpunit.cache
 /.vscode
