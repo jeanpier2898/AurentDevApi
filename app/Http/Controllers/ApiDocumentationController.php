@@ -46,15 +46,62 @@ class ApiDocumentationController extends Controller
                     $operation['parameters'] = $parameters;
                 }
 
-                $requiresAuthentication = collect($route->middleware())
-                    ->contains(fn (string $middleware): bool => in_array($middleware, [
-                        'auth',
-                        'auth:sanctum',
-                        'integration.key',
-                    ], true));
+                $routeMiddleware = collect($route->middleware());
+                $usesIntegrationKey = $routeMiddleware->contains('integration.key');
+                $usesSanctum = $routeMiddleware->contains(fn (string $middleware): bool => in_array($middleware, ['auth', 'auth:sanctum'], true));
 
-                if ($requiresAuthentication) {
+                if ($usesIntegrationKey) {
+                    $operation['security'] = [['integrationApiKey' => []]];
+                } elseif ($usesSanctum) {
                     $operation['security'] = [['bearerAuth' => []]];
+                }
+
+                if ($path === '/api/v1/invoices' && $method === 'POST') {
+                    $operation['summary'] = 'Crear borrador de factura';
+                    $operation['parameters'] = [[
+                        'name' => 'Idempotency-Key',
+                        'in' => 'header',
+                        'required' => true,
+                        'schema' => ['type' => 'string', 'minLength' => 8, 'maxLength' => 100],
+                    ]];
+                    $operation['requestBody'] = [
+                        'required' => true,
+                        'content' => [
+                            'application/json' => [
+                                'schema' => [
+                                    'type' => 'object',
+                                    'required' => ['company_id', 'series', 'issue_date', 'currency', 'customer_id', 'items'],
+                                    'properties' => [
+                                        'company_id' => ['type' => 'integer'],
+                                        'series' => ['type' => 'string', 'example' => 'F001'],
+                                        'issue_date' => ['type' => 'string', 'format' => 'date'],
+                                        'currency' => ['type' => 'string', 'enum' => ['PEN', 'USD']],
+                                        'customer_id' => ['type' => 'integer'],
+                                        'items' => [
+                                            'type' => 'array',
+                                            'minItems' => 1,
+                                            'items' => [
+                                                'type' => 'object',
+                                                'required' => ['product_id', 'quantity'],
+                                                'properties' => [
+                                                    'product_id' => ['type' => 'integer'],
+                                                    'quantity' => ['type' => 'number', 'exclusiveMinimum' => 0],
+                                                    'discount_percent' => ['type' => 'number', 'minimum' => 0, 'maximum' => 100],
+                                                ],
+                                            ],
+                                        ],
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ];
+                    $operation['responses'] = [
+                        '201' => ['description' => 'Borrador creado'],
+                        '401' => ['description' => 'API key inválida o ausente'],
+                        '403' => ['description' => 'La integración no tiene acceso a la empresa'],
+                        '409' => ['description' => 'Conflicto de idempotencia'],
+                        '422' => ['description' => 'Datos de entrada inválidos'],
+                    ];
                 }
 
                 if ($path === '/api/login' && $method === 'POST') {
@@ -93,6 +140,11 @@ class ApiDocumentationController extends Controller
                         'type' => 'http',
                         'scheme' => 'bearer',
                         'bearerFormat' => 'Sanctum token',
+                    ],
+                    'integrationApiKey' => [
+                        'type' => 'http',
+                        'scheme' => 'bearer',
+                        'bearerFormat' => 'Integration API key',
                     ],
                 ],
             ],
