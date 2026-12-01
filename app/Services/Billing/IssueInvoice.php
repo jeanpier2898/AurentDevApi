@@ -36,6 +36,16 @@ class IssueInvoice
             // both pass the idempotency lookup before the unique key is inserted.
             Integration::query()->whereKey($integration->id)->lockForUpdate()->firstOrFail();
 
+            abort_unless(
+                $integration->companies()
+                    ->where('companies.id', $data['company_id'])
+                    ->where('companies.tenant_id', $integration->tenant_id)
+                    ->where('companies.status', 'active')
+                    ->wherePivot('status', 'active')
+                    ->exists(),
+                403,
+            );
+
             $existing = IdempotencyRecord::query()
                 ->where('integration_id', $integration->id)
                 ->where('idempotency_key', $idempotencyKey)
