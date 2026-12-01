@@ -85,7 +85,7 @@ class ApiDocumentationController extends Controller
                                                 'required' => ['product_id', 'quantity'],
                                                 'properties' => [
                                                     'product_id' => ['type' => 'integer'],
-                                                    'quantity' => ['type' => 'number', 'exclusiveMinimum' => 0],
+                                                    'quantity' => ['type' => 'number', 'minimum' => 0, 'exclusiveMinimum' => true],
                                                     'discount_percent' => ['type' => 'number', 'minimum' => 0, 'maximum' => 100],
                                                 ],
                                             ],
