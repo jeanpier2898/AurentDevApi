@@ -4,6 +4,7 @@ use App\Models\ApiKey;
 use App\Models\Company;
 use App\Models\Integration;
 use App\Models\Tenant;
+use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 
 function invoiceApiFixture(): array
@@ -123,4 +124,41 @@ it('rejects a company that is itself inactive', function () {
     $this->withToken($fixture['plain_key'])
         ->postJson('/api/v1/invoices', validInvoicePayload($fixture['company']->id))
         ->assertForbidden();
+});
+
+
+it('rejects an integration when its tenant is inactive', function () {
+    $fixture = invoiceApiFixture();
+
+    $fixture['tenant']->update(['status' => 'suspended']);
+
+    $this->withToken($fixture['plain_key'])
+        ->postJson('/api/v1/invoices', validInvoicePayload($fixture['company']->id))
+        ->assertForbidden();
+});
+
+it('recognizes tenant membership roles and the global platform administrator', function () {
+    $fixture = invoiceApiFixture();
+
+    $user = User::query()->create([
+        'name' => 'Tenant Owner',
+        'email' => 'owner@example.test',
+        'password' => 'password',
+    ]);
+
+    $user->tenants()->attach($fixture['tenant']->id, ['role' => 'owner']);
+
+    expect($user->hasTenantRole($fixture['tenant']->id, 'owner'))->toBeTrue()
+        ->and($user->hasTenantRole($fixture['tenant']->id, ['admin', 'operator']))->toBeFalse()
+        ->and($user->isPlatformAdmin())->toBeFalse();
+
+    $platformAdmin = User::query()->create([
+        'name' => 'Platform Admin',
+        'email' => 'platform@example.test',
+        'password' => 'password',
+    ]);
+
+    $platformAdmin->forceFill(['is_platform_admin' => true])->save();
+
+    expect($platformAdmin->fresh()->isPlatformAdmin())->toBeTrue();
 });
