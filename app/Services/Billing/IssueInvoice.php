@@ -23,7 +23,9 @@ class IssueInvoice
     /**
      * Creates an immutable commercial snapshot. SUNAT/XML processing is a later stage.
      *
-     * Product unit prices are treated as IGV-inclusive for taxable products.
+     * Product unit prices are treated as IGV-inclusive. Each line is rounded to cents.
+     * discount_total stores the gross discount (including its tax portion) as an
+     * informational amount; it is already reflected in net line totals.
      *
      * @return array{document: ElectronicDocument, reused: bool}
      */
@@ -105,6 +107,13 @@ class IssueInvoice
             $number = $this->reserveDocumentNumber->handle($company->id, '01', $series->series);
             $igvRate = (float) config('billing.igv_rate', 18);
 
+            if (! is_finite($igvRate) || $igvRate <= 0 || $igvRate >= 100) {
+                throw new \\LogicException('BILLING_IGV_RATE must be a finite percentage greater than 0 and lower than 100.');
+            }
+
+            $taxRateBasisPoints = (int) round($igvRate * 100, 0, PHP_ROUND_HALF_UP);
+            $taxDenominator = 10_000 + $taxRateBasisPoints;
+
             $customerSnapshot = [
                 'id' => $customer->id,
                 'document_type' => $customer->document_type,
@@ -138,12 +147,12 @@ class IssueInvoice
                 'sunat_status' => null,
             ]);
 
-            $subtotal = 0.0;
-            $discountTotal = 0.0;
-            $taxableTotal = 0.0;
-            $exemptTotal = 0.0;
-            $unaffectedTotal = 0.0;
-            $igvTotal = 0.0;
+            $subtotalCents = 0;
+            $discountTotalCents = 0;
+            $taxableTotalCents = 0;
+            $exemptTotalCents = 0;
+            $unaffectedTotalCents = 0;
+            $igvTotalCents = 0;
 
             foreach ($data['items'] as $index => $item) {
                 $product = Product::query()
@@ -173,30 +182,33 @@ class IssueInvoice
                 $quantity = (float) $item['quantity'];
                 $unitPrice = (float) $product->unit_price;
                 $discountPercent = (float) ($item['discount_percent'] ?? 0);
-                $grossAmount = round($quantity * $unitPrice, 2);
-                $discountAmount = round($grossAmount * ($discountPercent / 100), 2);
-                $netAmount = round($grossAmount - $discountAmount, 2);
+                // Round each line extension once, then aggregate all monetary values as integer cents.
+                $grossCents = (int) round($quantity * $unitPrice * 100, 0, PHP_ROUND_HALF_UP);
+                $discountBasisPoints = (int) round($discountPercent * 100, 0, PHP_ROUND_HALF_UP);
+                $discountCents = intdiv(($grossCents * $discountBasisPoints) + 5_000, 10_000);
+                $netCents = $grossCents - $discountCents;
 
                 if ($product->igv_affectation === '10') {
-                    $lineSubtotal = round($netAmount / (1 + ($igvRate / 100)), 2);
-                    $lineIgv = round($netAmount - $lineSubtotal, 2);
-                    $taxableTotal += $lineSubtotal;
-                    $igvTotal += $lineIgv;
+                    $lineSubtotalCents = intdiv(($netCents * 10_000) + intdiv($taxDenominator, 2), $taxDenominator);
+                    $lineIgvCents = $netCents - $lineSubtotalCents;
+                    $taxableTotalCents += $lineSubtotalCents;
                     $taxRate = $igvRate;
                 } elseif ($product->igv_affectation === '20') {
-                    $lineSubtotal = $netAmount;
-                    $lineIgv = 0.0;
-                    $exemptTotal += $lineSubtotal;
+                    $lineSubtotalCents = $netCents;
+                    $lineIgvCents = 0;
+                    $exemptTotalCents += $lineSubtotalCents;
                     $taxRate = 0.0;
                 } else {
-                    $lineSubtotal = $netAmount;
-                    $lineIgv = 0.0;
-                    $unaffectedTotal += $lineSubtotal;
+                    $lineSubtotalCents = $netCents;
+                    $lineIgvCents = 0;
+                    $unaffectedTotalCents += $lineSubtotalCents;
                     $taxRate = 0.0;
                 }
 
-                $subtotal += $lineSubtotal;
-                $discountTotal += $discountAmount;
+                $subtotalCents += $lineSubtotalCents;
+                $discountTotalCents += $discountCents;
+                $igvTotalCents += $lineIgvCents;
+                $lineTotalCents = $netCents;
 
                 $document->items()->create([
                     'product_id' => $product->id,
@@ -206,31 +218,25 @@ class IssueInvoice
                     'quantity' => $quantity,
                     'unit_price' => $unitPrice,
                     'discount_percent' => $discountPercent,
-                    'discount_amount' => $discountAmount,
-                    'line_subtotal' => $lineSubtotal,
-                    'igv_amount' => $lineIgv,
-                    'line_total' => $netAmount,
+                    'discount_amount' => $this->centsToDecimal($discountCents),
+                    'line_subtotal' => $this->centsToDecimal($lineSubtotalCents),
+                    'igv_amount' => $this->centsToDecimal($lineIgvCents),
+                    'line_total' => $this->centsToDecimal($lineTotalCents),
                     'igv_affectation' => $product->igv_affectation,
                     'tax_rate' => $taxRate,
                 ]);
             }
 
-            $subtotal = round($subtotal, 2);
-            $discountTotal = round($discountTotal, 2);
-            $taxableTotal = round($taxableTotal, 2);
-            $exemptTotal = round($exemptTotal, 2);
-            $unaffectedTotal = round($unaffectedTotal, 2);
-            $igvTotal = round($igvTotal, 2);
-            $total = round($subtotal + $igvTotal, 2);
+            $totalCents = $subtotalCents + $igvTotalCents;
 
             $document->update([
-                'subtotal' => $subtotal,
-                'discount_total' => $discountTotal,
-                'taxable_total' => $taxableTotal,
-                'exempt_total' => $exemptTotal,
-                'unaffected_total' => $unaffectedTotal,
-                'igv' => $igvTotal,
-                'total' => $total,
+                'subtotal' => $this->centsToDecimal($subtotalCents),
+                'discount_total' => $this->centsToDecimal($discountTotalCents),
+                'taxable_total' => $this->centsToDecimal($taxableTotalCents),
+                'exempt_total' => $this->centsToDecimal($exemptTotalCents),
+                'unaffected_total' => $this->centsToDecimal($unaffectedTotalCents),
+                'igv' => $this->centsToDecimal($igvTotalCents),
+                'total' => $this->centsToDecimal($totalCents),
             ]);
 
             $idempotency->update([
@@ -240,6 +246,11 @@ class IssueInvoice
 
             return ['document' => $document->load('items'), 'reused' => false];
         }, 3);
+    }
+
+    private function centsToDecimal(int $cents): string
+    {
+        return intdiv($cents, 100).'.'.str_pad((string) ($cents % 100), 2, '0', STR_PAD_LEFT);
     }
 
     private function requestHash(array $data): string
