@@ -4,6 +4,7 @@ use App\Models\ApiKey;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\DocumentSeries;
+use App\Models\ElectronicDocument;
 use App\Models\Integration;
 use App\Models\Product;
 use App\Models\Tenant;
@@ -66,7 +67,7 @@ it('returns the same invoice for a repeated idempotency key', function () {
         ->assertJsonPath('data.id', $first->json('data.id'))
         ->assertJsonPath('meta.reused', true);
 
-    expect(\App\Models\ElectronicDocument::query()->count())->toBe(1)
+    expect(ElectronicDocument::query()->count())->toBe(1)
         ->and($fixture['company']->documentSeries()->first()->fresh()->next_number)->toBe(2);
 });
 
@@ -100,7 +101,7 @@ it('keeps customer and product values as immutable invoice snapshots', function 
     $fixture['customer']->update(['name' => 'Nombre actualizado']);
     $fixture['product']->update(['name' => 'Servicio actualizado', 'unit_price' => 999]);
 
-    $document = \App\Models\\ElectronicDocument::query()
+    $document = ElectronicDocument::query()
         ->with('items')
         ->findOrFail($response->json('data.id'));
 
@@ -139,6 +140,6 @@ it('rejects products belonging to a different company', function () {
         ->assertUnprocessable()
         ->assertJsonValidationErrors('items.0.product_id');
 
-    expect(\App\Models\\ElectronicDocument::query()->count())->toBe(0)
+    expect(ElectronicDocument::query()->count())->toBe(0)
         ->and($fixture['company']->documentSeries()->first()->fresh()->next_number)->toBe(1);
 });
