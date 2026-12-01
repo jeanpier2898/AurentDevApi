@@ -16,6 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 class IssueInvoice
 {
+    private const MAX_DOCUMENT_TOTAL_CENTS = 99_999_999_999_999;
+
     public function __construct(
         private readonly ReserveDocumentNumber $reserveDocumentNumber,
     ) {}
@@ -183,7 +185,15 @@ class IssueInvoice
                 $unitPrice = (float) $product->unit_price;
                 $discountPercent = (float) ($item['discount_percent'] ?? 0);
                 // Round each line extension once, then aggregate all monetary values as integer cents.
-                $grossCents = (int) round($quantity * $unitPrice * 100, 0, PHP_ROUND_HALF_UP);
+                $grossAmount = $quantity * $unitPrice;
+
+                if (! is_finite($grossAmount) || $grossAmount > (self::MAX_DOCUMENT_TOTAL_CENTS / 100)) {
+                    throw ValidationException::withMessages([
+                        "items.{$index}.quantity" => ['El importe de la línea supera el máximo admitido por el comprobante.'],
+                    ]);
+                }
+
+                $grossCents = (int) round($grossAmount * 100, 0, PHP_ROUND_HALF_UP);
                 $discountBasisPoints = (int) round($discountPercent * 100, 0, PHP_ROUND_HALF_UP);
                 $discountCents = intdiv(($grossCents * $discountBasisPoints) + 5_000, 10_000);
                 $netCents = $grossCents - $discountCents;
@@ -210,6 +220,14 @@ class IssueInvoice
                 $igvTotalCents += $lineIgvCents;
                 $lineTotalCents = $netCents;
 
+                foreach ([$subtotalCents, $discountTotalCents, $taxableTotalCents, $exemptTotalCents, $unaffectedTotalCents, $igvTotalCents] as $amountCents) {
+                    if ($amountCents > self::MAX_DOCUMENT_TOTAL_CENTS) {
+                        throw ValidationException::withMessages([
+                            'items' => ['El importe acumulado supera el máximo admitido por el comprobante.'],
+                        ]);
+                    }
+                }
+
                 $document->items()->create([
                     'product_id' => $product->id,
                     'product_sku' => $product->sku,
@@ -228,6 +246,12 @@ class IssueInvoice
             }
 
             $totalCents = $subtotalCents + $igvTotalCents;
+
+            if ($totalCents > self::MAX_DOCUMENT_TOTAL_CENTS) {
+                throw ValidationException::withMessages([
+                    'items' => ['El total supera el máximo admitido por el comprobante.'],
+                ]);
+            }
 
             $document->update([
                 'subtotal' => $this->centsToDecimal($subtotalCents),
