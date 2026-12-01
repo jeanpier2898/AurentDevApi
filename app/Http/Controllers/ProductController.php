@@ -41,7 +41,7 @@ class ProductController extends IntegrationResourceController
             'name' => ['required', 'string', 'max:200'],
             'description' => ['nullable', 'string', 'max:500'],
             'unit_code' => ['required', 'string', 'size:3'],
-            'unit_price' => ['required', 'numeric', 'min:0', 'max:99999999.999999'],
+            'unit_price' => ['required', 'numeric', 'decimal:0,6', 'min:0', 'max:99999999.999999'],
             'currency' => ['required', 'in:PEN,USD'],
             'igv_affectation' => ['required', 'string', 'size:2'],
         ]);
@@ -75,7 +75,7 @@ class ProductController extends IntegrationResourceController
             'name' => ['sometimes', 'required', 'string', 'max:200'],
             'description' => ['nullable', 'string', 'max:500'],
             'unit_code' => ['sometimes', 'required', 'string', 'size:3'],
-            'unit_price' => ['sometimes', 'required', 'numeric', 'min:0', 'max:99999999.999999'],
+            'unit_price' => ['sometimes', 'required', 'numeric', 'decimal:0,6', 'min:0', 'max:99999999.999999'],
             'currency' => ['sometimes', 'required', 'in:PEN,USD'],
             'igv_affectation' => ['sometimes', 'required', 'string', 'size:2'],
             'is_active' => ['sometimes', 'boolean'],
