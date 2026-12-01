@@ -65,8 +65,8 @@ class StoreInvoiceRequest extends FormRequest
                     ->where('company_id', $companyId)
                     ->where('is_active', true)),
             ],
-            'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:999999999'],
-            'items.*.discount_percent' => ['sometimes', 'numeric', 'between:0,100'],
+            'items.*.quantity' => ['required', 'numeric', 'decimal:0,4', 'gt:0', 'max:999999999'],
+            'items.*.discount_percent' => ['sometimes', 'numeric', 'decimal:0,2', 'between:0,100'],
         ];
     }
 }
