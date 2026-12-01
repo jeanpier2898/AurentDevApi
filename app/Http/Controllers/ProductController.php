@@ -12,11 +12,19 @@ class ProductController extends IntegrationResourceController
     {
         $company = $this->resolveCompany($request, $request->integer('company_id'));
 
+        $paginator = $company->products()
+            ->when(! $request->boolean('include_inactive'), fn ($query) => $query->where('is_active', true))
+            ->orderBy('name')
+            ->paginate(25);
+
         return response()->json([
-            'data' => $company->products()
-                ->when(! $request->boolean('include_inactive'), fn ($query) => $query->where('is_active', true))
-                ->orderBy('name')
-                ->paginate(25),
+            'data' => $paginator->items(),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+            ],
         ]);
     }
 
