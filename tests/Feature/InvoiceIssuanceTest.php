@@ -220,3 +220,61 @@ it('rejects line amounts that exceed the document decimal capacity without consu
     expect(ElectronicDocument::query()->count())->toBe(0)
         ->and($fixture['company']->documentSeries()->first()->fresh()->next_number)->toBe(1);
 });
+
+
+it('generates a UBL 2.1 XML invoice from the immutable commercial snapshot', function () {
+    $fixture = makeInvoiceFixture();
+
+    $created = $this->withToken($fixture['key'])
+        ->withHeader('Idempotency-Key', 'invoice-ubl-xml-0001')
+        ->postJson('/api/v1/invoices', makeInvoicePayload($fixture))
+        ->assertCreated();
+
+    $xmlResponse = $this->withToken($fixture['key'])
+        ->get('/api/v1/invoices/'.$created->json('data.id').'/xml');
+
+    $xmlResponse->assertOk()
+        ->assertHeader('Content-Type', 'application/xml; charset=UTF-8');
+
+    $xml = new DOMDocument();
+    expect($xml->loadXML($xmlResponse->getContent()))->toBeTrue();
+
+    $xpath = new DOMXPath($xml);
+    $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+    $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+
+    expect($xpath->evaluate('string(/Invoice/cbc:UBLVersionID)'))->toBe('2.1')
+        ->and($xpath->evaluate('string(/Invoice/cbc:InvoiceTypeCode)'))->toBe('01')
+        ->and($xpath->evaluate('string(/Invoice/cbc:ID)'))->toBe('F001-00000001')
+        ->and($xpath->evaluate('string(/Invoice/cac:AccountingSupplierParty/cac:Party/cac:PartyIdentification/cbc:ID)'))->toBe($fixture['company']->ruc)
+        ->and($xpath->evaluate('string(/Invoice/cac:LegalMonetaryTotal/cbc:PayableAmount)'))->toBe('212.40')
+        ->and($xpath->evaluate('count(/Invoice/cac:InvoiceLine)'))->toBe(1.0);
+});
+
+it('does not expose invoice XML to a different integration', function () {
+    $fixture = makeInvoiceFixture();
+
+    $created = $this->withToken($fixture['key'])
+        ->withHeader('Idempotency-Key', 'invoice-ubl-isolation-0001')
+        ->postJson('/api/v1/invoices', makeInvoicePayload($fixture))
+        ->assertCreated();
+
+    $otherIntegration = Integration::query()->create([
+        'tenant_id' => $fixture['tenant']->id,
+        'name' => 'Another ERP',
+        'status' => 'active',
+    ]);
+    $otherIntegration->companies()->attach($fixture['company']->id, ['status' => 'active']);
+
+    $otherKey = 'aurent_other_invoice_key_123456';
+    ApiKey::query()->create([
+        'integration_id' => $otherIntegration->id,
+        'name' => 'Other integration',
+        'key_prefix' => substr($otherKey, 0, 12),
+        'key_hash' => Hash::make($otherKey),
+    ]);
+
+    $this->withToken($otherKey)
+        ->get('/api/v1/invoices/'.$created->json('data.id').'/xml')
+        ->assertNotFound();
+});
