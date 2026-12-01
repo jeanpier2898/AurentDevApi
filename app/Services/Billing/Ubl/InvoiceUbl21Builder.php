@@ -77,10 +77,10 @@ class InvoiceUbl21Builder
                 $this->cbc($dom, $address, 'ID', $company->ubigeo);
             }
             if ($company->address) {
-                $this->cbc($dom, $address, 'AddressLine', $company->address);
+                $line = $this->cac($dom, $address, 'AddressLine');
+                $this->cbc($dom, $line, 'Line', $company->address);
             }
             $this->cbc($dom, $address, 'AddressTypeCode', '0000');
-            $this->cbc($dom, $address, 'CountrySubentityCode', '');
             $country = $this->cac($dom, $address, 'Country');
             $this->cbc($dom, $country, 'IdentificationCode', 'PE');
         }
@@ -102,7 +102,8 @@ class InvoiceUbl21Builder
             if (! empty($customer['ubigeo'])) {
                 $this->cbc($dom, $address, 'ID', $customer['ubigeo']);
             }
-            $this->cbc($dom, $address, 'AddressLine', $customer['address']);
+            $line = $this->cac($dom, $address, 'AddressLine');
+            $this->cbc($dom, $line, 'Line', $customer['address']);
             $country = $this->cac($dom, $address, 'Country');
             $this->cbc($dom, $country, 'IdentificationCode', $customer['country_code'] ?: 'PE');
         }
@@ -131,7 +132,7 @@ class InvoiceUbl21Builder
             $this->cbc($dom, $category, 'Percent', (string) $group['rate']);
             $this->cbc($dom, $category, 'TaxExemptionReasonCode', $code);
             $scheme = $this->cac($dom, $category, 'TaxScheme');
-            $this->cbc($dom, $scheme, 'ID', $code === '30' ? '9998' : '1000');
+            $this->cbc($dom, $scheme, 'ID', match ($code) { '20' => '9997', '30' => '9998', default => '1000' });
             $this->cbc($dom, $scheme, 'Name', $group['name']);
             $this->cbc($dom, $scheme, 'TaxTypeCode', $group['type']);
         }
@@ -165,14 +166,14 @@ class InvoiceUbl21Builder
         $this->cbc($dom, $category, 'Percent', $item->tax_rate);
         $this->cbc($dom, $category, 'TaxExemptionReasonCode', $affectation);
         $scheme = $this->cac($dom, $category, 'TaxScheme');
-        $this->cbc($dom, $scheme, 'ID', $affectation === '30' ? '9998' : '1000');
+        $this->cbc($dom, $scheme, 'ID', match ($affectation) { '20' => '9997', '30' => '9998', default => '1000' });
         $this->cbc($dom, $scheme, 'Name', $affectation === '10' ? 'IGV' : ($affectation === '20' ? 'EXO' : 'INA'));
         $this->cbc($dom, $scheme, 'TaxTypeCode', $affectation === '30' ? 'FRE' : 'VAT');
 
         $itemNode = $this->cac($dom, $line, 'Item');
         $this->cbc($dom, $itemNode, 'Description', $item->description);
-        $sellersId = $this->cac($dom, $itemNode, 'SellersItemIdentification');
         if ($item->product_sku) {
+            $sellersId = $this->cac($dom, $itemNode, 'SellersItemIdentification');
             $this->cbc($dom, $sellersId, 'ID', $item->product_sku);
         }
 
