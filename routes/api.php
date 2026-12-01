@@ -83,5 +83,6 @@ Route::prefix('v1')->group(function (): void {
         Route::delete('/products/{product}', [ProductController::class, 'destroy']);
 
         Route::post('/invoices', [InvoiceController::class, 'store']);
+        Route::get('/invoices/{document}/xml', [InvoiceXmlController::class, 'show'])->whereNumber('document');
     });
 });
