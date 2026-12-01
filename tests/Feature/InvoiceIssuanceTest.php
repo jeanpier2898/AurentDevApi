@@ -245,10 +245,10 @@ it('generates a UBL 2.1 XML invoice from the immutable commercial snapshot', fun
     $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
 
     expect($xpath->evaluate('string(/ubl:Invoice/cbc:UBLVersionID)'))->toBe('2.1')
-        ->and($xpath->evaluate('string(/Invoice/cbc:InvoiceTypeCode)'))->toBe('01')
-        ->and($xpath->evaluate('string(/Invoice/cbc:ID)'))->toBe('F001-00000001')
+        ->and($xpath->evaluate('string(/ubl:Invoice/cbc:InvoiceTypeCode)'))->toBe('01')
+        ->and($xpath->evaluate('string(/ubl:Invoice/cbc:ID)'))->toBe('F001-00000001')
         ->and($xpath->evaluate('string(/ubl:Invoice/cac:AccountingSupplierParty/cac:Party/cac:PartyIdentification/cbc:ID)'))->toBe($fixture['company']->ruc)
-        ->and($xpath->evaluate('string(/Invoice/cac:LegalMonetaryTotal/cbc:PayableAmount)'))->toBe('212.40')
+        ->and($xpath->evaluate('string(/ubl:Invoice/cac:LegalMonetaryTotal/cbc:PayableAmount)'))->toBe('212.40')
         ->and($xpath->evaluate('count(/ubl:Invoice/cac:InvoiceLine)'))->toBe(1.0);
 });
 
