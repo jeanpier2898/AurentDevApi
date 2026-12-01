@@ -43,6 +43,11 @@ class ElectronicDocument extends Model
         ];
     }
 
+    public function company(): BelongsTo
+    {
+        return $this->belongsTo(Company::class);
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(DocumentItem::class);
