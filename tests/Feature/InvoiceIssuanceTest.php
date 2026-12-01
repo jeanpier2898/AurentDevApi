@@ -46,6 +46,7 @@ it('creates an invoice and calculates amounts from catalog prices', function () 
         ->assertCreated()
         ->assertJsonPath('data.number', 1)
         ->assertJsonPath('data.totals.subtotal', '180.00')
+        ->assertJsonPath('data.totals.discount', '23.60')
         ->assertJsonPath('data.totals.igv', '32.40')
         ->assertJsonPath('data.totals.total', '212.40')
         ->assertJsonPath('meta.sunat_submission', 'not_started');
@@ -142,4 +143,59 @@ it('rejects products belonging to a different company', function () {
 
     expect(ElectronicDocument::query()->count())->toBe(0)
         ->and($fixture['company']->documentSeries()->first()->fresh()->next_number)->toBe(1);
+});
+
+
+it('splits taxable, exempt and unaffected bases into their own totals', function () {
+    $fixture = makeInvoiceFixture();
+
+    $exempt = Product::query()->create([
+        'company_id' => $fixture['company']->id, 'sku' => 'SKU-EXEMPT',
+        'name' => 'Producto exonerado', 'unit_code' => 'NIU', 'unit_price' => 50,
+        'currency' => 'PEN', 'igv_affectation' => '20', 'is_active' => true,
+    ]);
+    $unaffected = Product::query()->create([
+        'company_id' => $fixture['company']->id, 'sku' => 'SKU-UNAFFECTED',
+        'name' => 'Producto inafecto', 'unit_code' => 'NIU', 'unit_price' => 20,
+        'currency' => 'PEN', 'igv_affectation' => '30', 'is_active' => true,
+    ]);
+
+    $payload = makeInvoicePayload($fixture);
+    $payload['items'] = [
+        ['product_id' => $fixture['product']->id, 'quantity' => 1],
+        ['product_id' => $exempt->id, 'quantity' => 1],
+        ['product_id' => $unaffected->id, 'quantity' => 1],
+    ];
+
+    $this->withToken($fixture['key'])
+        ->withHeader('Idempotency-Key', 'invoice-tax-categories-0001')
+        ->postJson('/api/v1/invoices', $payload)
+        ->assertCreated()
+        ->assertJsonPath('data.totals.taxable', '100.00')
+        ->assertJsonPath('data.totals.exempt', '50.00')
+        ->assertJsonPath('data.totals.unaffected', '20.00')
+        ->assertJsonPath('data.totals.subtotal', '170.00')
+        ->assertJsonPath('data.totals.igv', '18.00')
+        ->assertJsonPath('data.totals.total', '188.00');
+});
+
+it('rounds each line to cents and avoids float aggregation drift', function () {
+    $fixture = makeInvoiceFixture();
+    $fixture['product']->update(['unit_price' => '0.333333']);
+
+    $payload = makeInvoicePayload($fixture);
+    $payload['items'] = [[
+        'product_id' => $fixture['product']->id,
+        'quantity' => '3.0000',
+        'discount_percent' => '12.50',
+    ]];
+
+    $this->withToken($fixture['key'])
+        ->withHeader('Idempotency-Key', 'invoice-decimal-rounding-0001')
+        ->postJson('/api/v1/invoices', $payload)
+        ->assertCreated()
+        ->assertJsonPath('data.totals.subtotal', '0.74')
+        ->assertJsonPath('data.totals.discount', '0.13')
+        ->assertJsonPath('data.totals.igv', '0.13')
+        ->assertJsonPath('data.totals.total', '0.87');
 });
