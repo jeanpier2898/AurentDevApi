@@ -13,7 +13,7 @@ class ProductController extends IntegrationResourceController
         $company = $this->resolveCompany($request, $request->integer('company_id'));
 
         return response()->json([
-            'data' => $company->products()->orderBy('name')->paginate(25),
+            'data' => $company->products()\n                ->when(! $request->boolean('include_inactive'), fn ($query) => $query->where('is_active', true))\n                ->orderBy('name')\n                ->paginate(25),
         ]);
     }
 
