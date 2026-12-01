@@ -38,4 +38,12 @@ class User extends Authenticatable
     {
         return $this->is_platform_admin === true;
     }
+
+    public function hasTenantRole(int $tenantId, string|array $roles): bool
+    {
+        return $this->tenants()
+            ->whereKey($tenantId)
+            ->wherePivotIn('role', (array) $roles)
+            ->exists();
+    }
 }
