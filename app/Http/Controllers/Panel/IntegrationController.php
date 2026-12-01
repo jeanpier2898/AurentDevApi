@@ -58,6 +58,7 @@ class IntegrationController extends Controller
         ]);
 
         $companyIds = $this->tenant($request)->companies()
+            ->where('status', 'active')
             ->whereIn('id', $data['company_ids'])
             ->pluck('id')
             ->all();
