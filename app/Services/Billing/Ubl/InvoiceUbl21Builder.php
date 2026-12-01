@@ -1,8 +1,8 @@
 <?php
 
-namespace App\\Services\\Billing\\Ubl;
+namespace App\Services\Billing\Ubl;
 
-use App\\Models\\ElectronicDocument;
+use App\Models\ElectronicDocument;
 use DOMDocument;
 use DOMElement;
 use RuntimeException;
