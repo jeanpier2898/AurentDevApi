@@ -45,7 +45,12 @@ class InvoiceUbl21Builder
         $this->cbc($dom, $root, 'ProfileID', '0101');
         $this->cbc($dom, $root, 'ID', $document->series.'-'.str_pad((string) $document->number, 8, '0', STR_PAD_LEFT));
         $this->cbc($dom, $root, 'IssueDate', $document->issue_date->toDateString());
-        $this->cbc($dom, $root, 'InvoiceTypeCode', '01', ['listID' => '0101']);
+        $this->cbc($dom, $root, 'InvoiceTypeCode', '01', [
+            'listID' => '0101',
+            'listName' => 'Tipo de Documento',
+            'listAgencyName' => 'PE:SUNAT',
+            'name' => 'Factura',
+        ]);
         $this->cbc($dom, $root, 'DocumentCurrencyCode', $document->currency);
 
         $this->appendSupplier($dom, $root, $company);
@@ -93,7 +98,9 @@ class InvoiceUbl21Builder
         $identification = $this->cac($dom, $party, 'PartyIdentification');
         $this->cbc($dom, $identification, 'ID', $customer['document_number'], [
             'schemeID' => (string) $customer['document_type'],
+            'schemeName' => 'Documento de Identidad',
             'schemeAgencyName' => 'PE:SUNAT',
+            'schemeURI' => 'urn:pe:gob:sunat:cpe:see:gem:catalogos:catalogo06',
         ]);
         $legal = $this->cac($dom, $party, 'PartyLegalEntity');
         $this->cbc($dom, $legal, 'RegistrationName', $customer['name']);
