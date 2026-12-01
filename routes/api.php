@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\Panel\ApiKeyController;
 use App\Http\Controllers\Panel\CompanyController;
+use App\Http\Controllers\Panel\DocumentSeriesController;
 use App\Http\Controllers\Panel\IntegrationController;
 use App\Http\Controllers\Panel\TenantController;
 use App\Http\Controllers\Panel\TenantMemberController;
@@ -40,6 +42,11 @@ Route::middleware('auth:sanctum')->group(function (): void {
                 Route::patch('/companies/{company}', [CompanyController::class, 'update'])->name('companies.update');
                 Route::delete('/companies/{company}', [CompanyController::class, 'destroy'])->name('companies.destroy');
 
+                Route::get('/companies/{company}/document-series', [DocumentSeriesController::class, 'index'])->name('companies.document-series.index');
+                Route::post('/companies/{company}/document-series', [DocumentSeriesController::class, 'store'])->name('companies.document-series.store');
+                Route::patch('/companies/{company}/document-series/{series}', [DocumentSeriesController::class, 'update'])->name('companies.document-series.update');
+                Route::delete('/companies/{company}/document-series/{series}', [DocumentSeriesController::class, 'destroy'])->name('companies.document-series.destroy');
+
                 Route::get('/integrations', [IntegrationController::class, 'index'])->name('integrations.index');
                 Route::post('/integrations', [IntegrationController::class, 'store'])->name('integrations.store');
                 Route::get('/integrations/{integration}', [IntegrationController::class, 'show'])->name('integrations.show');
@@ -59,6 +66,7 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/health', HealthController::class);
 
     Route::middleware('integration.key')->group(function (): void {
+        Route::get('/catalogs/{catalogCode}', [CatalogController::class, 'show']);
         Route::post('/invoices', [InvoiceController::class, 'store']);
     });
 });
