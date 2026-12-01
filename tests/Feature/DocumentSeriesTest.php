@@ -83,3 +83,35 @@ it('seeds the supported SUNAT document type codes', function () {
         '08' => 'Nota de débito',
     ]);
 });
+
+
+it('allows tenant owners to configure a document series for their own company', function () {
+    $company = createSeriesCompany();
+    $user = User::factory()->create();
+    $company->tenant->users()->attach($user->id, ['role' => 'owner']);
+    $this->seed(\Database\Seeders\SunatCatalogSeeder::class);
+    Sanctum::actingAs($user);
+
+    $this->postJson("/api/v1/panel/tenants/{$company->tenant_id}/companies/{$company->id}/document-series", [
+        'document_type' => '01',
+        'series' => 'F001',
+        'next_number' => 25,
+    ])->assertCreated()
+        ->assertJsonPath('data.document_type', '01')
+        ->assertJsonPath('data.series', 'F001')
+        ->assertJsonPath('data.next_number', 25);
+});
+
+it('does not allow a tenant owner to configure a series for another tenant company', function () {
+    $company = createSeriesCompany();
+    $otherCompany = createSeriesCompany();
+    $user = User::factory()->create();
+    $company->tenant->users()->attach($user->id, ['role' => 'owner']);
+    $this->seed(\Database\Seeders\SunatCatalogSeeder::class);
+    Sanctum::actingAs($user);
+
+    $this->postJson("/api/v1/panel/tenants/{$company->tenant_id}/companies/{$otherCompany->id}/document-series", [
+        'document_type' => '01',
+        'series' => 'F001',
+    ])->assertNotFound();
+});
