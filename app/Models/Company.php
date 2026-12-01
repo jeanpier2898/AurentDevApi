@@ -27,4 +27,9 @@ class Company extends Model
     {
         return $this->hasMany(ElectronicDocument::class);
     }
+
+    public function documentSeries(): HasMany
+    {
+        return $this->hasMany(DocumentSeries::class);
+    }
 }
