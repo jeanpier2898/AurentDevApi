@@ -1,14 +1,26 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\\Http\\Controllers;
 
-use Illuminate\Foundation\Http\FormRequest;
+use App\\Models\\Integration;
+use Illuminate\\Foundation\\Http\\FormRequest;
 
 class StoreInvoiceRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->attributes->has('integration');
+        $integration = $this->attributes->get('integration');
+
+        if (! $integration instanceof Integration || ! $this->filled('company_id')) {
+            return false;
+        }
+
+        return $integration->companies()
+            ->where('companies.id', $this->integer('company_id'))
+            ->where('companies.tenant_id', $integration->tenant_id)
+            ->where('companies.status', 'active')
+            ->wherePivot('status', 'active')
+            ->exists();
     }
 
     public function rules(): array
