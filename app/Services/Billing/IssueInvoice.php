@@ -110,7 +110,7 @@ class IssueInvoice
             $igvRate = (float) config('billing.igv_rate', 18);
 
             if (! is_finite($igvRate) || $igvRate <= 0 || $igvRate >= 100) {
-                throw new \\LogicException('BILLING_IGV_RATE must be a finite percentage greater than 0 and lower than 100.');
+                throw new \LogicException('BILLING_IGV_RATE must be a finite percentage greater than 0 and lower than 100.');
             }
 
             $taxRateBasisPoints = (int) round($igvRate * 100, 0, PHP_ROUND_HALF_UP);
