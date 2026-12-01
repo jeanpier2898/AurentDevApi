@@ -31,8 +31,15 @@ class TenantMemberController extends Controller
         $tenant = $this->tenant($request);
         $data = $request->validate([
             'email' => ['required', 'email', 'exists:users,email'],
-            'role' => ['required', Rule::in(['admin', 'operator'])],
+            'role' => ['required', Rule::in($request->user()->isPlatformAdmin() ? ['owner', 'admin', 'operator'] : ['admin', 'operator'])],
         ]);
+
+        abort_if(
+            ! $request->user()->isPlatformAdmin()
+                && $request->user()->hasTenantRole($tenant->id, 'admin')
+                && $data['role'] !== 'operator',
+            403,
+        );
 
         $user = User::query()->where('email', $data['email'])->firstOrFail();
 
