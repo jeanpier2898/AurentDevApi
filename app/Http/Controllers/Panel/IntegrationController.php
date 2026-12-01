@@ -53,7 +53,7 @@ class IntegrationController extends Controller
     {
         $record = $this->findIntegration($request, $integration);
         $data = $request->validate([
-            'company_ids' => ['required', 'array'],
+            'company_ids' => ['present', 'array'],
             'company_ids.*' => ['required', 'integer', 'distinct'],
         ]);
 
