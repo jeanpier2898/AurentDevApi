@@ -60,10 +60,20 @@ class TenantMemberController extends Controller
     public function update(Request $request, int $user): JsonResponse
     {
         $tenant = $this->tenant($request);
-        $data = $request->validate(['role' => ['required', Rule::in(['admin', 'operator'])]]);
+        $data = $request->validate([
+            'role' => ['required', Rule::in($request->user()->isPlatformAdmin() ? ['owner', 'admin', 'operator'] : ['admin', 'operator'])],
+        ]);
 
         $member = $tenant->users()->whereKey($user)->firstOrFail();
         $this->ensureRoleCanBeManaged($request, $member);
+
+        abort_if(
+            $member->pivot->role === 'owner'
+                && $data['role'] !== 'owner'
+                && $tenant->users()->wherePivot('role', 'owner')->count() <= 1,
+            409,
+            'No se puede degradar al último propietario del tenant.',
+        );
 
         $member->pivot->role = $data['role'];
         $member->pivot->save();
