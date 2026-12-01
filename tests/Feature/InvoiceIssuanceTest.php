@@ -199,3 +199,24 @@ it('rounds each line to cents and avoids float aggregation drift', function () {
         ->assertJsonPath('data.totals.igv', '0.13')
         ->assertJsonPath('data.totals.total', '0.87');
 });
+
+
+it('rejects line amounts that exceed the document decimal capacity without consuming a number', function () {
+    $fixture = makeInvoiceFixture();
+    $fixture['product']->update(['unit_price' => '99999999.999999']);
+
+    $payload = makeInvoicePayload($fixture);
+    $payload['items'] = [[
+        'product_id' => $fixture['product']->id,
+        'quantity' => '999999999',
+    ]];
+
+    $this->withToken($fixture['key'])
+        ->withHeader('Idempotency-Key', 'invoice-overflow-0001')
+        ->postJson('/api/v1/invoices', $payload)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('items.0.quantity');
+
+    expect(ElectronicDocument::query()->count())->toBe(0)
+        ->and($fixture['company']->documentSeries()->first()->fresh()->next_number)->toBe(1);
+});
