@@ -58,6 +58,7 @@ class ApiDocumentationController extends Controller
 
                 if ($path === '/api/v1/invoices' && $method === 'POST') {
                     $operation['summary'] = 'Crear borrador de factura';
+                    $operation['description'] = 'Los precios de catálogo incluyen IGV para afectación 10. Los importes se redondean por línea a dos decimales. totals.discount representa el descuento bruto (incluye su parte de IGV) y ya está reflejado en los importes netos; no debe restarse nuevamente. subtotal es la base neta después del descuento y total = subtotal + igv. Afectaciones soportadas: 10 (gravado), 20 (exonerado) y 30 (inafecto).';
                     $operation['parameters'] = [[
                         'name' => 'Idempotency-Key',
                         'in' => 'header',
