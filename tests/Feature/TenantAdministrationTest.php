@@ -150,3 +150,39 @@ it('does not allow regular tenant users to access a suspended tenant', function 
     $this->getJson("/api/v1/panel/tenants/{$fixture['tenant']->id}")
         ->assertNotFound();
 });
+
+
+it('rejects assigning a company from another tenant to an integration', function () {
+    $first = panelTenantFixture();
+    $second = panelTenantFixture();
+    $integration = $first['tenant']->integrations()->create([
+        'name' => 'ERP Alpha',
+        'status' => 'active',
+    ]);
+    $foreignCompany = $second['tenant']->companies()->create([
+        'ruc' => '20987654321',
+        'legal_name' => 'Empresa Externa SAC',
+        'status' => 'active',
+    ]);
+
+    Sanctum::actingAs($first['user']);
+
+    $this->putJson("/api/v1/panel/tenants/{$first['tenant']->id}/integrations/{$integration->id}/companies", [
+        'company_ids' => [$foreignCompany->id],
+    ])->assertUnprocessable();
+
+    expect($integration->fresh()->companies)->toHaveCount(0);
+});
+
+it('prevents the last owner from being demoted', function () {
+    $fixture = panelTenantFixture();
+    $platformAdmin = User::factory()->create();
+    $platformAdmin->forceFill(['is_platform_admin' => true])->save();
+    Sanctum::actingAs($platformAdmin);
+
+    $this->patchJson("/api/v1/panel/tenants/{$fixture['tenant']->id}/members/{$fixture['user']->id}", [
+        'role' => 'admin',
+    ])->assertStatus(409);
+
+    expect($fixture['tenant']->fresh()->users()->wherePivot('role', 'owner')->count())->toBe(1);
+});
