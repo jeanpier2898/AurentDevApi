@@ -23,6 +23,16 @@ class Company extends Model
             ->withTimestamps();
     }
 
+    public function customers(): HasMany
+    {
+        return $this->hasMany(Customer::class);
+    }
+
+    public function products(): HasMany
+    {
+        return $this->hasMany(Product::class);
+    }
+
     public function documents(): HasMany
     {
         return $this->hasMany(ElectronicDocument::class);
