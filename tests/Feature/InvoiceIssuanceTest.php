@@ -42,7 +42,7 @@ it('creates an invoice and calculates amounts from catalog prices', function () 
     $this->withToken($fixture['key'])
         ->withHeader('Idempotency-Key', 'invoice-create-0001')
         ->postJson('/api/v1/invoices', makeInvoicePayload($fixture))
-        ->assertAccepted()
+        ->assertCreated()
         ->assertJsonPath('data.number', 1)
         ->assertJsonPath('data.totals.subtotal', '180.00')
         ->assertJsonPath('data.totals.igv', '32.40')
@@ -57,12 +57,12 @@ it('returns the same invoice for a repeated idempotency key', function () {
     $first = $this->withToken($fixture['key'])
         ->withHeader('Idempotency-Key', 'invoice-repeat-0001')
         ->postJson('/api/v1/invoices', $payload)
-        ->assertAccepted();
+        ->assertCreated();
 
     $this->withToken($fixture['key'])
         ->withHeader('Idempotency-Key', 'invoice-repeat-0001')
         ->postJson('/api/v1/invoices', $payload)
-        ->assertAccepted()
+        ->assertCreated()
         ->assertJsonPath('data.id', $first->json('data.id'))
         ->assertJsonPath('meta.reused', true);
 
@@ -77,7 +77,7 @@ it('rejects a changed payload for an existing idempotency key', function () {
     $this->withToken($fixture['key'])
         ->withHeader('Idempotency-Key', 'invoice-conflict-0001')
         ->postJson('/api/v1/invoices', $payload)
-        ->assertAccepted();
+        ->assertCreated();
 
     $payload['items'][0]['quantity'] = 3;
 
