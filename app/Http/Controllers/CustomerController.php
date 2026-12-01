@@ -42,6 +42,8 @@ class CustomerController extends IntegrationResourceController
             'ubigeo' => ['nullable', 'string', 'size:6'],
         ]);
 
+        $data['country_code'] ??= 'PE';
+
         $customer = $company->customers()->create($data);
 
         return response()->json(['data' => $customer], 201);
