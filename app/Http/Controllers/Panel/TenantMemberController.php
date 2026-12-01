@@ -90,7 +90,6 @@ class TenantMemberController extends Controller
     {
         $tenant = $this->tenant($request);
         $member = $tenant->users()->whereKey($user)->firstOrFail();
-        $this->ensureRoleCanBeManaged($request, $member);
 
         abort_if(
             $member->pivot->role === 'owner'
@@ -98,6 +97,8 @@ class TenantMemberController extends Controller
             409,
             'No se puede retirar al último propietario del tenant.',
         );
+
+        $this->ensureRoleCanBeManaged($request, $member);
 
         $tenant->users()->detach($member->id);
 
