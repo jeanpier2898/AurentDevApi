@@ -47,6 +47,6 @@ class InvoiceController extends Controller
                 'reused' => $result['reused'],
                 'sunat_submission' => 'not_started',
             ],
-        ], JsonResponse::HTTP_ACCEPTED);
+        ], JsonResponse::HTTP_CREATED);
     }
 }
