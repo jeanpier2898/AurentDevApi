@@ -17,7 +17,7 @@ class EnsureTenantAccess
         $user = $request->user();
 
         abort_unless(
-            $user !== null && ($user->isPlatformAdmin() || $user->tenants()->whereKey($tenant->id)->exists()),
+            $user !== null && ($user->isPlatformAdmin() || ($tenant->status === 'active' && $user->tenants()->whereKey($tenant->id)->exists())),
             404,
         );
 
