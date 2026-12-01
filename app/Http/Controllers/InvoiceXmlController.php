@@ -25,7 +25,7 @@ class InvoiceXmlController extends Controller
                     ->where('status', 'active')
                     ->whereHas('integrations', function ($integrations) use ($integration): void {
                         $integrations->where('integrations.id', $integration->id)
-                            ->wherePivot('status', 'active');
+                            ->where('integration_companies.status', 'active');
                     });
             })
             ->firstOrFail();
