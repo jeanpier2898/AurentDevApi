@@ -42,6 +42,7 @@ class StoreInvoiceRequest extends FormRequest
                 'required',
                 'string',
                 'size:4',
+                'regex:/^F[A-Z0-9]{3}$/',
                 Rule::exists('document_series', 'series')
                     ->where(fn ($query) => $query->where('company_id', $companyId)
                         ->where('document_type', '01')
