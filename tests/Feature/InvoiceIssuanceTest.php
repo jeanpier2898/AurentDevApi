@@ -100,7 +100,7 @@ it('keeps customer and product values as immutable invoice snapshots', function 
     $fixture['customer']->update(['name' => 'Nombre actualizado']);
     $fixture['product']->update(['name' => 'Servicio actualizado', 'unit_price' => 999]);
 
-    $document = \\App\\Models\\ElectronicDocument::query()
+    $document = \App\Models\\ElectronicDocument::query()
         ->with('items')
         ->findOrFail($response->json('data.id'));
 
@@ -139,6 +139,6 @@ it('rejects products belonging to a different company', function () {
         ->assertUnprocessable()
         ->assertJsonValidationErrors('items.0.product_id');
 
-    expect(\\App\\Models\\ElectronicDocument::query()->count())->toBe(0)
+    expect(\App\Models\\ElectronicDocument::query()->count())->toBe(0)
         ->and($fixture['company']->documentSeries()->first()->fresh()->next_number)->toBe(1);
 });
