@@ -32,6 +32,10 @@ class IssueInvoice
         $requestHash = $this->requestHash($data);
 
         return DB::transaction(function () use ($integration, $data, $idempotencyKey, $requestHash): array {
+            // Serialize invoice creation per integration so concurrent requests cannot
+            // both pass the idempotency lookup before the unique key is inserted.
+            Integration::query()->whereKey($integration->id)->lockForUpdate()->firstOrFail();
+
             $existing = IdempotencyRecord::query()
                 ->where('integration_id', $integration->id)
                 ->where('idempotency_key', $idempotencyKey)
