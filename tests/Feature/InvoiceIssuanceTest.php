@@ -87,3 +87,58 @@ it('rejects a changed payload for an existing idempotency key', function () {
         ->assertStatus(409)
         ->assertJsonPath('code', 'IDEMPOTENCY_KEY_REUSED');
 });
+
+
+it('keeps customer and product values as immutable invoice snapshots', function () {
+    $fixture = makeInvoiceFixture();
+
+    $response = $this->withToken($fixture['key'])
+        ->withHeader('Idempotency-Key', 'invoice-snapshot-0001')
+        ->postJson('/api/v1/invoices', makeInvoicePayload($fixture))
+        ->assertCreated();
+
+    $fixture['customer']->update(['name' => 'Nombre actualizado']);
+    $fixture['product']->update(['name' => 'Servicio actualizado', 'unit_price' => 999]);
+
+    $document = \\App\\Models\\ElectronicDocument::query()
+        ->with('items')
+        ->findOrFail($response->json('data.id'));
+
+    expect($document->customer_snapshot['name'])->toBe('Cliente de prueba')
+        ->and($document->items->first()->description)->toBe('Servicio')
+        ->and($document->items->first()->unit_price)->toBe('118.000000');
+});
+
+it('rejects products belonging to a different company', function () {
+    $fixture = makeInvoiceFixture();
+
+    $otherCompany = Company::query()->create([
+        'tenant_id' => $fixture['tenant']->id,
+        'ruc' => fake()->unique()->numerify('20#########'),
+        'legal_name' => 'Other company',
+        'status' => 'active',
+    ]);
+
+    $otherProduct = Product::query()->create([
+        'company_id' => $otherCompany->id,
+        'sku' => 'OTHER-001',
+        'name' => 'Restricted product',
+        'unit_code' => 'NIU',
+        'unit_price' => 118,
+        'currency' => 'PEN',
+        'igv_affectation' => '10',
+        'is_active' => true,
+    ]);
+
+    $payload = makeInvoicePayload($fixture);
+    $payload['items'][0]['product_id'] = $otherProduct->id;
+
+    $this->withToken($fixture['key'])
+        ->withHeader('Idempotency-Key', 'invoice-company-isolation-0001')
+        ->postJson('/api/v1/invoices', $payload)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('items.0.product_id');
+
+    expect(\\App\\Models\\ElectronicDocument::query()->count())->toBe(0)
+        ->and($fixture['company']->documentSeries()->first()->fresh()->next_number)->toBe(1);
+});
