@@ -5,6 +5,7 @@ use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\InvoiceXmlController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\Panel\ApiKeyController;
 use App\Http\Controllers\Panel\CompanyController;
