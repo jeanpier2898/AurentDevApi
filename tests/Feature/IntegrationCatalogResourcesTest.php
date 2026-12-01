@@ -158,3 +158,44 @@ it('rejects duplicate customer identity documents and product SKUs per company',
     $this->withToken($fixture['plainKey'])->postJson('/api/v1/products', $productPayload)->assertCreated();
     $this->withToken($fixture['plainKey'])->postJson('/api/v1/products', $productPayload)->assertUnprocessable();
 });
+
+
+it('deactivates customers and products without deleting their records', function () {
+    $fixture = catalogResourceFixture();
+
+    $customer = $fixture['company']->customers()->create([
+        'document_type' => '6',
+        'document_number' => '20777111222',
+        'name' => 'Inactive customer',
+    ]);
+
+    $product = $fixture['company']->products()->create([
+        'sku' => 'INACTIVE-001',
+        'name' => 'Inactive product',
+        'unit_code' => 'NIU',
+        'unit_price' => 20,
+        'currency' => 'PEN',
+        'igv_affectation' => '10',
+    ]);
+
+    $this->withToken($fixture['plainKey'])
+        ->deleteJson('/api/v1/customers/'.$customer->id.'?company_id='.$fixture['company']->id)
+        ->assertNoContent();
+
+    $this->withToken($fixture['plainKey'])
+        ->deleteJson('/api/v1/products/'.$product->id.'?company_id='.$fixture['company']->id)
+        ->assertNoContent();
+
+    expect($customer->fresh()->is_active)->toBeFalse()
+        ->and($product->fresh()->is_active)->toBeFalse();
+
+    $this->withToken($fixture['plainKey'])
+        ->getJson('/api/v1/customers?company_id='.$fixture['company']->id)
+        ->assertOk()
+        ->assertJsonMissing(['name' => 'Inactive customer']);
+
+    $this->withToken($fixture['plainKey'])
+        ->getJson('/api/v1/products?company_id='.$fixture['company']->id.'&include_inactive=true')
+        ->assertOk()
+        ->assertJsonFragment(['name' => 'Inactive product']);
+});
