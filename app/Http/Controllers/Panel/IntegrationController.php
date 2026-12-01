@@ -53,7 +53,7 @@ class IntegrationController extends Controller
     {
         $record = $this->findIntegration($request, $integration);
         $data = $request->validate([
-            'company_ids' => ['required', 'array', 'min:1'],
+            'company_ids' => ['required', 'array'],
             'company_ids.*' => ['required', 'integer', 'distinct'],
         ]);
 
@@ -65,7 +65,7 @@ class IntegrationController extends Controller
         abort_unless(count($companyIds) === count($data['company_ids']), 422, 'Una o más empresas no pertenecen a este tenant.');
 
         $record->companies()->sync(collect($companyIds)->mapWithKeys(
-            fn (int $companyId): array => [$companyId => ['status' => 'active']],
+            fn ($companyId): array => [(int) $companyId => ['status' => 'active']],
         )->all());
 
         return response()->json(['data' => $record->load('companies:id,ruc,legal_name')]);
