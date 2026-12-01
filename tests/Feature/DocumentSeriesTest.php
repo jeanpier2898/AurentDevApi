@@ -3,8 +3,10 @@
 use App\Models\Company;
 use App\Models\DocumentSeries;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Services\Billing\ReserveDocumentNumber;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\Sanctum;
 
 function createSeriesCompany(): Company
 {
