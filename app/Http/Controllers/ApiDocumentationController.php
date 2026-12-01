@@ -105,6 +105,25 @@ class ApiDocumentationController extends Controller
                     ];
                 }
 
+                if ($path === '/api/v1/invoices/{document}/xml' && $method === 'GET') {
+                    $operation['summary'] = 'Obtener XML UBL 2.1 de una factura';
+                    $operation['description'] = 'Genera el XML UBL 2.1 a partir del snapshot comercial de la factura. El acceso queda limitado a la integración que creó el documento y que mantiene acceso activo a la empresa. Esta salida inicial todavía no está validada contra los XSD oficiales de SUNAT, no está firmada digitalmente y no se envía a SUNAT.';
+                    $operation['parameters'] = [[
+                        'name' => 'document',
+                        'in' => 'path',
+                        'required' => true,
+                        'schema' => ['type' => 'integer'],
+                    ]];
+                    $operation['responses'] = [
+                        '200' => [
+                            'description' => 'XML UBL 2.1 generado',
+                            'content' => ['application/xml' => ['schema' => ['type' => 'string']]],
+                        ],
+                        '401' => ['description' => 'API key inválida o ausente'],
+                        '404' => ['description' => 'Documento no encontrado o no accesible para esta integración'],
+                    ];
+                }
+
                 if ($path === '/api/login' && $method === 'POST') {
                     $operation['requestBody'] = [
                         'required' => true,
