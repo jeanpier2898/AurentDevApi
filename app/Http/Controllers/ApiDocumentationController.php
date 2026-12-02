@@ -107,7 +107,7 @@ class ApiDocumentationController extends Controller
 
                 if ($path === '/api/v1/invoices/{document}/xml' && $method === 'GET') {
                     $operation['summary'] = 'Obtener XML UBL 2.1 de una factura';
-                    $operation['description'] = 'Genera el XML UBL 2.1 a partir del snapshot comercial de la factura. El acceso queda limitado a la integración que creó el documento y que mantiene acceso activo a la empresa. Esta salida inicial todavía no está validada contra los XSD oficiales de SUNAT, no está firmada digitalmente y no se envía a SUNAT.';
+                    $operation['description'] = 'Genera el XML UBL 2.1 a partir del snapshot comercial de la factura. El acceso queda limitado a la integración que creó el documento y que mantiene acceso activo a la empresa. Esta salida es una previsualización. Usa el endpoint de validación para comprobarla contra el XSD local configurado; no está firmada digitalmente ni se envía a SUNAT.';
                     $operation['parameters'] = [[
                         'name' => 'document',
                         'in' => 'path',
@@ -121,6 +121,24 @@ class ApiDocumentationController extends Controller
                         ],
                         '401' => ['description' => 'API key inválida o ausente'],
                         '404' => ['description' => 'Documento no encontrado o no accesible para esta integración'],
+                    ];
+                }
+
+                if ($path === '/api/v1/invoices/{document}/xml/validation' && $method === 'GET') {
+                    $operation['summary'] = 'Validar XML de factura contra XSD UBL 2.1';
+                    $operation['description'] = 'Genera el XML de la factura y lo valida contra el paquete XSD UBL 2.1 oficial de SUNAT instalado localmente. Esta validación cubre únicamente el esquema XML; no sustituye las reglas de negocio, catálogos ni validaciones CPE de SUNAT. Responde 503 si el paquete XSD no está configurado y 422 si el XML no cumple el esquema.';
+                    $operation['parameters'] = [[
+                        'name' => 'document',
+                        'in' => 'path',
+                        'required' => true,
+                        'schema' => ['type' => 'integer'],
+                    ]];
+                    $operation['responses'] = [
+                        '200' => ['description' => 'XML válido contra el XSD UBL 2.1'],
+                        '401' => ['description' => 'API key inválida o ausente'],
+                        '404' => ['description' => 'Documento no encontrado o no accesible para esta integración'],
+                        '422' => ['description' => 'El XML no cumple el XSD; se devuelven diagnósticos de libxml'],
+                        '503' => ['description' => 'Paquete XSD SUNAT no instalado o configurado'],
                     ];
                 }
 
