@@ -20,7 +20,7 @@ class AuthenticateApiKey
 
         $prefix = substr($plain, 0, 12);
         $key = ApiKey::query()
-            ->with('integration')
+            ->with('integration.tenant')
             ->where('key_prefix', $prefix)
             ->whereNull('revoked_at')
             ->first();
@@ -31,6 +31,10 @@ class AuthenticateApiKey
 
         if (! $key->integration || $key->integration->status !== 'active') {
             return response()->json(['message' => 'Integracion inactiva.'], 403);
+        }
+
+        if (! $key->integration->tenant || $key->integration->tenant->status !== 'active') {
+            return response()->json(['message' => 'Tenant inactivo.'], 403);
         }
 
         $key->forceFill(['last_used_at' => now()])->save();
