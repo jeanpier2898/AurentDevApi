@@ -96,3 +96,24 @@ it('requires the official SUNAT invoice schema to be configured and present', fu
     expect(fn () => app(UblXsdValidator::class)->validate('<Invoice/>'))
         ->toThrow(UblSchemaNotConfigured::class);
 });
+
+
+it('rejects XML documents containing a DOCTYPE declaration', function () {
+    $schema = tempnam(sys_get_temp_dir(), 'ubl-xsd-');
+    file_put_contents($schema, <<<'XSD'
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+    <xs:element name="Invoice" type="xs:string"/>
+</xs:schema>
+XSD);
+
+    try {
+        $xml = '<!DOCTYPE Invoice [<!ENTITY name "unsafe">]><Invoice>&name;</Invoice>';
+        $result = app(UblXsdValidator::class)->validate($xml, $schema);
+
+        expect($result['valid'])->toBeFalse()
+            ->and($result['errors'][0]['message'])->toContain('DOCTYPE');
+    } finally {
+        @unlink($schema);
+    }
+});
