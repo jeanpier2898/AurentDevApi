@@ -1,15 +1,15 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Models\\ElectronicDocument;
-use App\\Models\\Integration;
-use App\\Services\\Billing\\Ubl\\InvoiceUbl21Builder;
-use App\\Services\\Billing\\Ubl\\UblSchemaNotConfigured;
-use App\\Services\\Billing\\Ubl\\UblXsdValidator;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Symfony\\Component\\HttpFoundation\\Response;
+use App\Models\ElectronicDocument;
+use App\Models\Integration;
+use App\Services\Billing\Ubl\InvoiceUbl21Builder;
+use App\Services\Billing\Ubl\UblSchemaNotConfigured;
+use App\Services\Billing\Ubl\UblXsdValidator;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 class InvoiceXmlController extends Controller
 {
