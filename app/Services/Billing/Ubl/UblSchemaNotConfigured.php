@@ -1,6 +1,6 @@
 <?php
 
-namespace App\\Services\\Billing\\Ubl;
+namespace App\Services\Billing\Ubl;
 
 use RuntimeException;
 
