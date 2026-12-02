@@ -93,12 +93,12 @@ class InvoiceUbl21Builder
         if ($company->address || $company->ubigeo) {
             $address = $this->cac($dom, $taxScheme, 'RegistrationAddress');
             $this->cbc($dom, $address, 'AddressTypeCode', '0000');
-            if ($company->ubigeo) {
-                $this->cbc($dom, $address, 'ID', $company->ubigeo);
-            }
             if ($company->address) {
                 $line = $this->cac($dom, $address, 'AddressLine');
                 $this->cbc($dom, $line, 'Line', $company->address);
+            }
+            if ($company->ubigeo) {
+                $this->cbc($dom, $address, 'CountrySubentityCode', $company->ubigeo);
             }
             $country = $this->cac($dom, $address, 'Country');
             $this->cbc($dom, $country, 'IdentificationCode', 'PE', [
