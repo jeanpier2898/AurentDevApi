@@ -2,6 +2,9 @@
 
 use App\\Services\\Billing\\Ubl\\UblSchemaNotConfigured;
 use App\\Services\\Billing\\Ubl\\UblXsdValidator;
+use Tests\\TestCase;
+
+uses(TestCase::class);
 
 it('validates XML against a local XSD schema', function () {
     $schema = tempnam(sys_get_temp_dir(), 'ubl-xsd-');
