@@ -85,5 +85,6 @@ Route::prefix('v1')->group(function (): void {
 
         Route::post('/invoices', [InvoiceController::class, 'store']);
         Route::get('/invoices/{document}/xml', [InvoiceXmlController::class, 'show'])->whereNumber('document');
+        Route::get('/invoices/{document}/xml/validation', [InvoiceXmlController::class, 'validate'])->whereNumber('document');
     });
 });
