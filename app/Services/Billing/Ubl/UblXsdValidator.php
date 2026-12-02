@@ -1,10 +1,8 @@
 <?php
 
-namespace App\\Services\\Billing\\Ubl;
+namespace App\Services\Billing\Ubl;
 
 use DOMDocument;
-use RuntimeException;
-
 class UblXsdValidator
 {
     /**
