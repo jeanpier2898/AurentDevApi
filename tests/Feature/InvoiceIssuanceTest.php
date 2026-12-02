@@ -330,3 +330,62 @@ it('does not expose XML validation to a different integration', function () {
         ->getJson('/api/v1/invoices/'.$created->json('data.id').'/xml/validation')
         ->assertNotFound();
 });
+
+
+it('maps taxable, exempt and unaffected item tax categories to SUNAT UBL codes', function () {
+    $fixture = makeInvoiceFixture();
+
+    $exempt = Product::query()->create([
+        'company_id' => $fixture['company']->id,
+        'sku' => 'UBL-EXEMPT',
+        'name' => 'Servicio exonerado',
+        'unit_code' => 'ZZ',
+        'unit_price' => 50,
+        'currency' => 'PEN',
+        'igv_affectation' => '20',
+        'is_active' => true,
+    ]);
+    $unaffected = Product::query()->create([
+        'company_id' => $fixture['company']->id,
+        'sku' => 'UBL-UNAFFECTED',
+        'name' => 'Servicio inafecto',
+        'unit_code' => 'ZZ',
+        'unit_price' => 20,
+        'currency' => 'PEN',
+        'igv_affectation' => '30',
+        'is_active' => true,
+    ]);
+
+    $payload = makeInvoicePayload($fixture);
+    $payload['items'] = [
+        ['product_id' => $fixture['product']->id, 'quantity' => 1],
+        ['product_id' => $exempt->id, 'quantity' => 1],
+        ['product_id' => $unaffected->id, 'quantity' => 1],
+    ];
+
+    $created = $this->withToken($fixture['key'])
+        ->withHeader('Idempotency-Key', 'invoice-ubl-tax-categories-0001')
+        ->postJson('/api/v1/invoices', $payload)
+        ->assertCreated();
+
+    $xmlResponse = $this->withToken($fixture['key'])
+        ->get('/api/v1/invoices/'.$created->json('data.id').'/xml')
+        ->assertOk();
+
+    $xml = new DOMDocument();
+    expect($xml->loadXML($xmlResponse->getContent()))->toBeTrue();
+
+    $xpath = new DOMXPath($xml);
+    $xpath->registerNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
+    $xpath->registerNamespace('cbc', 'urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2');
+    $xpath->registerNamespace('cac', 'urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2');
+
+    expect($xpath->evaluate('string(/ubl:Invoice/cac:InvoiceLine[1]/cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:ID)'))->toBe('S')
+        ->and($xpath->evaluate('string(/ubl:Invoice/cac:InvoiceLine[2]/cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:ID)'))->toBe('E')
+        ->and($xpath->evaluate('string(/ubl:Invoice/cac:InvoiceLine[3]/cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:ID)'))->toBe('O')
+        ->and($xpath->evaluate('string(/ubl:Invoice/cac:InvoiceLine[1]/cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cac:TaxScheme/cbc:ID)'))->toBe('1000')
+        ->and($xpath->evaluate('string(/ubl:Invoice/cac:InvoiceLine[2]/cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cac:TaxScheme/cbc:ID)'))->toBe('9997')
+        ->and($xpath->evaluate('string(/ubl:Invoice/cac:InvoiceLine[3]/cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cac:TaxScheme/cbc:ID)'))->toBe('9998')
+        ->and($xpath->evaluate('string(/ubl:Invoice/cac:InvoiceLine[2]/cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:Percent)'))->toBe('18.00')
+        ->and($xpath->evaluate('string(/ubl:Invoice/cac:InvoiceLine[3]/cac:TaxTotal/cac:TaxSubtotal/cac:TaxCategory/cbc:TaxExemptionReasonCode)'))->toBe('30');
+});
