@@ -279,3 +279,48 @@ it('does not expose invoice XML to a different integration', function () {
         ->get('/api/v1/invoices/'.$created->json('data.id').'/xml')
         ->assertNotFound();
 });
+
+
+it('reports that the official SUNAT schema bundle is not configured', function () {
+    $fixture = makeInvoiceFixture();
+
+    $created = $this->withToken($fixture['key'])
+        ->withHeader('Idempotency-Key', 'invoice-ubl-schema-missing-0001')
+        ->postJson('/api/v1/invoices', makeInvoicePayload($fixture))
+        ->assertCreated();
+
+    config(['billing.sunat.invoice_xsd' => base_path('resources/sunat/xsd/missing/UBL-Invoice-2.1.xsd')]);
+
+    $this->withToken($fixture['key'])
+        ->getJson('/api/v1/invoices/'.$created->json('data.id').'/xml/validation')
+        ->assertStatus(503)
+        ->assertJsonPath('code', 'UBL_SCHEMA_NOT_CONFIGURED');
+});
+
+it('does not expose XML validation to a different integration', function () {
+    $fixture = makeInvoiceFixture();
+
+    $created = $this->withToken($fixture['key'])
+        ->withHeader('Idempotency-Key', 'invoice-ubl-validation-isolation-0001')
+        ->postJson('/api/v1/invoices', makeInvoicePayload($fixture))
+        ->assertCreated();
+
+    $otherIntegration = Integration::query()->create([
+        'tenant_id' => $fixture['tenant']->id,
+        'name' => 'Validation outsider',
+        'status' => 'active',
+    ]);
+    $otherIntegration->companies()->attach($fixture['company']->id, ['status' => 'active']);
+
+    $otherKey = 'aurent_other_validation_key_123456';
+    ApiKey::query()->create([
+        'integration_id' => $otherIntegration->id,
+        'name' => 'Other integration',
+        'key_prefix' => substr($otherKey, 0, 12),
+        'key_hash' => Hash::make($otherKey),
+    ]);
+
+    $this->withToken($otherKey)
+        ->getJson('/api/v1/invoices/'.$created->json('data.id').'/xml/validation')
+        ->assertNotFound();
+});
