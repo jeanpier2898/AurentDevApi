@@ -191,8 +191,12 @@ class InvoiceUbl21Builder
         $discountPercent = (float) $item->discount_percent;
         $taxRate = (float) $item->tax_rate;
         $unitValue = $unitPrice / (1 + ($taxRate / 100));
-        $baseAmount = round($unitValue * $quantity, 2, PHP_ROUND_HALF_UP);
-        $discountBaseAmount = max(0, round($baseAmount - (float) $item->line_subtotal, 2, PHP_ROUND_HALF_UP));
+        $discountBaseAmount = round(
+            (float) $item->discount_amount / (1 + ($taxRate / 100)),
+            2,
+            PHP_ROUND_HALF_UP
+        );
+        $baseAmount = (float) $item->line_subtotal + $discountBaseAmount;
         $discountedGrossUnitPrice = $unitPrice * (1 - ($discountPercent / 100));
 
         $pricingReference = $this->cac($dom, $line, 'PricingReference');
@@ -204,7 +208,7 @@ class InvoiceUbl21Builder
             'listURI' => self::SUNAT_CATALOG_BASE.'16',
         ]);
 
-        if ($discountBaseAmount > 0) {
+        if ($discountPercent > 0 && $discountBaseAmount > 0) {
             $allowance = $this->cac($dom, $line, 'AllowanceCharge');
             $this->cbc($dom, $allowance, 'ChargeIndicator', 'false');
             $this->cbc($dom, $allowance, 'AllowanceChargeReasonCode', '00');
