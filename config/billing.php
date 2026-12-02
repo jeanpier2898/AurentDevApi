@@ -11,7 +11,6 @@ return [
     |
     */
     'igv_rate' => (float) env('BILLING_IGV_RATE', 18),
-];
 
     /*
     |--------------------------------------------------------------------------
@@ -29,3 +28,4 @@ return [
             base_path('resources/sunat/xsd/maindoc/UBL-Invoice-2.1.xsd')
         ),
     ],
+];
