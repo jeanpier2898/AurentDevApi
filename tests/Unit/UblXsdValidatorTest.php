@@ -1,8 +1,8 @@
 <?php
 
-use App\\Services\\Billing\\Ubl\\UblSchemaNotConfigured;
-use App\\Services\\Billing\\Ubl\\UblXsdValidator;
-use Tests\\TestCase;
+use App\Services\Billing\Ubl\UblSchemaNotConfigured;
+use App\Services\Billing\Ubl\UblXsdValidator;
+use Tests\TestCase;
 
 uses(TestCase::class);
 
