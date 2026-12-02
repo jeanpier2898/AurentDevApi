@@ -186,7 +186,6 @@ class InvoiceUbl21Builder
         ]);
         $this->amount($dom, $line, 'LineExtensionAmount', $item->line_subtotal, $currency);
 
-        $quantity = (float) $item->quantity;
         $unitPrice = (float) $item->unit_price;
         $discountPercent = (float) $item->discount_percent;
         $taxRate = (float) $item->tax_rate;
